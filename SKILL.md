@@ -71,10 +71,11 @@ description: >-
 
 - **Track A（GCP 免费美区）** → 先阅读 [gcp-free-tier.md](./references/gcp-free-tier.md)：
   1. 自动安装 `gcloud`（Mac 用 `brew install --cask google-cloud-sdk`，Win 用 `winget`），拉起登录后按**节点 A1** 引导点确认；如未开通结算按**节点 A2** 引导。
-  2. 执行 `./scripts/gcp_guard.sh precheck --region us-west1 --machine-type e2-micro --disk-size 30 --disk-type pd-standard --network-tier STANDARD`。
-  3. 开启默认子网 Private Google Access，建两条最小权限防火墙（`tcp:443,udp:443` 与仅限 IAP 网段 `35.235.240.0/20` 的 `tcp:22`，均关闭日志），创建 `e2-micro` Debian 12 实例。
-  4. **强制自检**：`./scripts/gcp_guard.sh verify --project <PROJECT_ID> --zone us-west1-b --instance pure-egress-us` 必须全绿；随后按**节点 A3** 引导完成 \$1/\$5/\$10 邮件提醒。
-  5. 后续 SSH/SCP **一律加 `--tunnel-through-iap`**。
+  2. **绑卡受阻熔断切轨**：若用户在节点 A2 遇到**红色预付款要求（如 JP¥5,000 / 几十美元）**、借记卡/虚拟卡被拒或支付风控报错，**立即按「节点 A2-切轨」叫停付款并引导无痛切换 Track C**，绝不怂恿用户硬交预付款或办虚拟卡。
+  3. 执行 `./scripts/gcp_guard.sh precheck --region us-west1 --machine-type e2-micro --disk-size 30 --disk-type pd-standard --network-tier STANDARD`。
+  4. 开启默认子网 Private Google Access，建两条最小权限防火墙（`tcp:443,udp:443` 与仅限 IAP 网段 `35.235.240.0/20` 的 `tcp:22`，均关闭日志），创建 `e2-micro` Debian 12 实例。
+  5. **强制自检**：`./scripts/gcp_guard.sh verify --project <PROJECT_ID> --zone us-west1-b --instance pure-egress-us` 必须全绿；随后按**节点 A3** 引导完成 \$1/\$5/\$10 邮件提醒。
+  6. 后续 SSH/SCP **一律加 `--tunnel-through-iap`**。
 
 - **Track C（AI 动态选机顾问）** → 先阅读 [vps-selection-guide.md](./references/vps-selection-guide.md)：
   1. 按 7 条硬标准（含反 SEO 软文与零返利链接）实时联网调研，输出 3 档日常语言对比表，按**节点 C1** 引导用户下单。
