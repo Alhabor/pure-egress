@@ -1,0 +1,110 @@
+{
+  "log": {
+    "level": "info",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "udp",
+        "tag": "upstream-dns",
+        "server": "1.1.1.1"
+      }
+    ],
+    "strategy": "ipv4_only",
+    "cache_capacity": 4096,
+    "optimistic": true
+  },
+  "inbounds": [
+    {
+      "type": "vless",
+      "tag": "vless-reality-in",
+      "listen": "::",
+      "listen_port": 443,
+      "users": [
+        {
+          "name": "primary",
+          "uuid": "__REALITY_UUID__",
+          "flow": "xtls-rprx-vision"
+        }
+      ],
+      "tls": {
+        "enabled": true,
+        "server_name": "__REALITY_SNI__",
+        "reality": {
+          "enabled": true,
+          "handshake": {
+            "server": "__REALITY_SNI__",
+            "server_port": 443
+          },
+          "private_key": "__REALITY_PRIVATE_KEY__",
+          "short_id": [
+            "__REALITY_SHORT_ID__"
+          ],
+          "max_time_difference": "1m"
+        }
+      }
+    },
+    {
+      "type": "hysteria2",
+      "tag": "hy2-in",
+      "listen": "::",
+      "listen_port": 443,
+      "ignore_client_bandwidth": true,
+      "bbr_profile": "standard",
+      "masquerade": {
+        "type": "proxy",
+        "url": "https://__HY2_SNI__",
+        "rewrite_host": true
+      },
+      "users": [
+        {
+          "name": "primary",
+          "password": "__HY2_PASSWORD__"
+        }
+      ],
+      "tls": {
+        "enabled": true,
+        "server_name": "__HY2_SNI__",
+        "alpn": [
+          "h3"
+        ],
+        "certificate_path": "/etc/sing-box/hy2.crt",
+        "key_path": "/etc/sing-box/hy2.key"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "default_domain_resolver": "upstream-dns",
+    "rules": [
+      {
+        "action": "sniff",
+        "sniffer": ["http", "tls", "quic", "bittorrent"],
+        "timeout": "100ms"
+      },
+      {
+        "protocol": ["bittorrent"],
+        "action": "reject"
+      },
+      {
+        "ip_is_private": true,
+        "action": "reject"
+      },
+      {
+        "domain": [
+          "clients2.google.com",
+          "update.googleapis.com",
+          "optimizationguide-pa.googleapis.com"
+        ],
+        "action": "reject"
+      }
+    ],
+    "final": "direct"
+  }
+}

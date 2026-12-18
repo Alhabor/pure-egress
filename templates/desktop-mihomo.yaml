@@ -1,0 +1,276 @@
+# Clash Verge Rev (Mihomo v1.19.33+) — pure-egress Anti-Ban Split Config (__OS_LABEL__)
+# Recommended: Enable Service Mode + TUN Mode, disable System Proxy.
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+keep-alive-idle: 60
+keep-alive-interval: 15
+find-process-mode: strict
+geo-auto-update: true
+geo-update-interval: 168
+
+tun:
+  enable: true
+  stack: mixed
+  auto-route: true
+  auto-detect-interface: true
+  dns-hijack: ["any:53", "tcp://any:53"]
+  route-exclude-address:
+__TAILSCALE_ROUTE_EXCLUDE__    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 169.254.0.0/16
+
+sniffer:
+  enable: true
+  override-destination: true
+  parse-pure-ip: true
+  force-dns-mapping: true
+  skip-domain: [__SNIFFER_SKIP_DOMAINS__]
+  skip-dst-address: [__SNIFFER_SKIP_DST__]
+  sniff:
+    HTTP: { ports: [80, 8080-8880] }
+    TLS: { ports: [443, 8443] }
+    QUIC: { ports: [443] }
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver: [223.5.5.5, 119.29.29.29, 1.1.1.1]
+  proxy-server-nameserver: ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query", "https://1.1.1.1/dns-query"]
+  direct-nameserver: ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"]
+  direct-nameserver-follow-policy: true
+  nameserver: ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"]
+  fallback: ["https://1.1.1.1/dns-query#Auto-Proxy", "https://8.8.8.8/dns-query#Auto-Proxy"]
+  fallback-filter: { geoip: true, geoip-code: CN, ipcidr: [240.0.0.0/4, 0.0.0.0/32] }
+  fake-ip-filter:
+    - "+.lan"
+    - "+.local"
+    - "localhost"
+    - "localhost.ptlogin2.qq.com"
+__TAILSCALE_FAKE_IP__    - "time.*.apple.com"
+    - "time.*.com"
+    - "ntp.*.com"
+    - "+.pool.ntp.org"
+    - "captive.apple.com"
+    - "connectivitycheck.gstatic.com"
+    - "*.msftconnecttest.com"
+    - "*.msftncsi.com"
+    - "+.arpa"
+    - "+.stun.*.*"
+    - "+.stun.*.*.*"
+    - "+.stun.*.*.*.*"
+    - "+.gov.cn"
+  nameserver-policy:
+    "+.gov.cn": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"]
+    "+.googleapis.cn": ["https://1.1.1.1/dns-query#Auto-Proxy", "https://8.8.8.8/dns-query#Auto-Proxy"]
+    "+.google.cn": ["https://1.1.1.1/dns-query#Auto-Proxy", "https://8.8.8.8/dns-query#Auto-Proxy"]
+    "+.g.cn": ["https://1.1.1.1/dns-query#Auto-Proxy", "https://8.8.8.8/dns-query#Auto-Proxy"]
+    "geosite:cn,apple-cn,icloud,microsoft@cn,steam@cn,category-games@cn": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"]
+
+proxies:
+  - name: "Pure-Reality"
+    type: vless
+    server: "__SERVER_HOST__"
+    port: 443
+    uuid: "__REALITY_UUID__"
+    network: tcp
+    tls: true
+    udp: true
+    flow: "xtls-rprx-vision"
+    servername: "__REALITY_SNI__"
+    client-fingerprint: "chrome"
+    reality-opts:
+      public-key: "__REALITY_PUBLIC_KEY__"
+      short-id: "__REALITY_SHORT_ID__"
+  - name: "Pure-Hysteria2"
+    type: hysteria2
+    server: "__SERVER_HOST__"
+    port: 443
+    password: "__HY2_PASSWORD__"
+    sni: "__HY2_SNI__"
+    alpn: ["h3"]
+    skip-cert-verify: true
+    bbr-profile: conservative
+    udp: true
+
+proxy-groups:
+  - name: "Auto-Proxy"
+    type: fallback
+    proxies: ["Pure-Reality", "Pure-Hysteria2"]
+    url: "https://www.gstatic.com/generate_204"
+    expected-status: 204
+    interval: 180
+    timeout: 3000
+    max-failed-times: 2
+    lazy: false
+  - name: "Bulk-Media"
+    type: select
+    proxies: ["Auto-Proxy", "DIRECT"]
+  - name: "Overflow-Select"
+    type: select
+    proxies: ["Auto-Proxy", "DIRECT"]
+
+rules:
+  # Layer 0: Anti-loop, LAN, Chinese gov portals, and optional mesh VPN -> DIRECT
+__TAILSCALE_RULES__  - IP-CIDR,__SERVER_HOST__/32,DIRECT,no-resolve
+  - GEOIP,PRIVATE,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,gov.cn,DIRECT
+
+  # Layer 1a: Block proxy-side QUIC (UDP:443) for AI & Google to stay on stable TCP HTTP/2
+  - AND,((NETWORK,UDP),(DST-PORT,443),(OR,((DOMAIN-SUFFIX,google.com),(DOMAIN-SUFFIX,googleapis.com),(DOMAIN-SUFFIX,googlevideo.com),(DOMAIN-SUFFIX,youtube.com),(DOMAIN-SUFFIX,gstatic.com),(DOMAIN-SUFFIX,chatgpt.com),(DOMAIN-SUFFIX,openai.com),(DOMAIN-SUFFIX,oaistatic.com),(DOMAIN-SUFFIX,oaiusercontent.com),(DOMAIN-SUFFIX,anthropic.com),(DOMAIN-SUFFIX,claude.ai),(DOMAIN-SUFFIX,claude.com)))),REJECT
+
+  # Layer 1b: Offload large desktop AI installers to Bulk-Media (preserves primary IP & quota)
+  - DOMAIN,persistent.oaistatic.com,Bulk-Media
+
+  # Layer 1c: Block heavy background auto-updaters on desktop (saves bandwidth)
+  - DOMAIN,play.googleapis.com,REJECT
+  - DOMAIN,clients2.google.com,REJECT
+  - DOMAIN,update.googleapis.com,REJECT
+  - DOMAIN,optimizationguide-pa.googleapis.com,REJECT
+__EXTRA_REJECT_RULES__
+  # Layer 3: Bulk media & cloud drive -> Bulk-Media (defaults to Auto-Proxy; supports optional dual-pool)
+  - DOMAIN-SUFFIX,dl.google.com,Bulk-Media
+  - DOMAIN,storage.googleapis.com,Bulk-Media
+  - DOMAIN-SUFFIX,photos.google.com,Bulk-Media
+  - DOMAIN-SUFFIX,gvt1.com,Bulk-Media
+  - DOMAIN-SUFFIX,gvt2.com,Bulk-Media
+  - DOMAIN-SUFFIX,youtube.com,Bulk-Media
+  - DOMAIN-SUFFIX,ytimg.com,Bulk-Media
+  - DOMAIN-SUFFIX,youtu.be,Bulk-Media
+  - DOMAIN-SUFFIX,googlevideo.com,Bulk-Media
+  - DOMAIN-SUFFIX,drive.google.com,Bulk-Media
+  - DOMAIN-SUFFIX,drive.usercontent.google.com,Bulk-Media
+  - DOMAIN-SUFFIX,googleusercontent.com,Bulk-Media
+
+  # Layer 2: Anti-ban sacred core (AI + Auth/Captcha + Payments + High-risk accounts) -> Auto-Proxy
+  - DOMAIN-SUFFIX,googleapis.cn,Auto-Proxy
+  - DOMAIN-SUFFIX,google.cn,Auto-Proxy
+  - DOMAIN-SUFFIX,g.cn,Auto-Proxy
+  - DOMAIN-SUFFIX,google.com,Auto-Proxy
+  - DOMAIN-SUFFIX,googleapis.com,Auto-Proxy
+  - DOMAIN-SUFFIX,gstatic.com,Auto-Proxy
+  - DOMAIN-SUFFIX,gvt3.com,Auto-Proxy
+  - DOMAIN-SUFFIX,ggpht.com,Auto-Proxy
+  - DOMAIN-SUFFIX,android.com,Auto-Proxy
+  - DOMAIN-SUFFIX,recaptcha.net,Auto-Proxy
+  - DOMAIN-SUFFIX,pki.goog,Auto-Proxy
+  - DOMAIN-SUFFIX,goog,Auto-Proxy
+  - DOMAIN-SUFFIX,google,Auto-Proxy
+  - DOMAIN-SUFFIX,gmail.com,Auto-Proxy
+  - DOMAIN-SUFFIX,withgoogle.com,Auto-Proxy
+  - DOMAIN-SUFFIX,deepmind.com,Auto-Proxy
+  - DOMAIN-SUFFIX,antigravity.google,Auto-Proxy
+  - DOMAIN-SUFFIX,openai.com,Auto-Proxy
+  - DOMAIN-SUFFIX,chatgpt.com,Auto-Proxy
+  - DOMAIN-SUFFIX,livekit.cloud,Auto-Proxy
+  - DOMAIN-SUFFIX,livekit.io,Auto-Proxy
+  - DOMAIN-SUFFIX,oaistatic.com,Auto-Proxy
+  - DOMAIN-SUFFIX,oaiusercontent.com,Auto-Proxy
+  - DOMAIN-SUFFIX,oai.io,Auto-Proxy
+  - DOMAIN-SUFFIX,sora.com,Auto-Proxy
+  - DOMAIN-SUFFIX,anthropic.com,Auto-Proxy
+  - DOMAIN-SUFFIX,claude.ai,Auto-Proxy
+  - DOMAIN-SUFFIX,claude.com,Auto-Proxy
+  - DOMAIN-SUFFIX,x.ai,Auto-Proxy
+  - DOMAIN-SUFFIX,grok.com,Auto-Proxy
+  - DOMAIN-SUFFIX,meta.ai,Auto-Proxy
+  - DOMAIN-SUFFIX,opencode.ai,Auto-Proxy
+  - DOMAIN-SUFFIX,cursor.com,Auto-Proxy
+  - DOMAIN-SUFFIX,cursor.sh,Auto-Proxy
+  - DOMAIN-SUFFIX,perplexity.ai,Auto-Proxy
+  - DOMAIN-SUFFIX,openrouter.ai,Auto-Proxy
+  - DOMAIN-SUFFIX,windsurf.com,Auto-Proxy
+  - DOMAIN-SUFFIX,codeium.com,Auto-Proxy
+  - DOMAIN-SUFFIX,poe.com,Auto-Proxy
+  - DOMAIN-SUFFIX,poecdn.net,Auto-Proxy
+  - DOMAIN-SUFFIX,elevenlabs.io,Auto-Proxy
+  - DOMAIN-SUFFIX,midjourney.com,Auto-Proxy
+  # Auth / Captcha / Payments / High-value accounts (prevent login vs usage IP split)
+  - DOMAIN-SUFFIX,auth0.com,Auto-Proxy
+  - DOMAIN-SUFFIX,arkoselabs.com,Auto-Proxy
+  - DOMAIN-SUFFIX,challenges.cloudflare.com,Auto-Proxy
+  - DOMAIN-SUFFIX,turnstile.cloudflare.com,Auto-Proxy
+  - DOMAIN-SUFFIX,hcaptcha.com,Auto-Proxy
+  - DOMAIN-SUFFIX,okta.com,Auto-Proxy
+  - DOMAIN-SUFFIX,stripe.com,Auto-Proxy
+  - DOMAIN-SUFFIX,stripe.network,Auto-Proxy
+  - DOMAIN-SUFFIX,paypal.com,Auto-Proxy
+  - DOMAIN-SUFFIX,paypalobjects.com,Auto-Proxy
+  - DOMAIN-SUFFIX,wise.com,Auto-Proxy
+  - DOMAIN-SUFFIX,revolut.com,Auto-Proxy
+  - DOMAIN-SUFFIX,proton.me,Auto-Proxy
+  - DOMAIN-SUFFIX,protonmail.com,Auto-Proxy
+  - DOMAIN-SUFFIX,linkedin.com,Auto-Proxy
+  - DOMAIN-SUFFIX,cloudflare.com,Auto-Proxy
+  - DOMAIN-SUFFIX,notion.so,Auto-Proxy
+  - DOMAIN-SUFFIX,notion.site,Auto-Proxy
+  - DOMAIN-SUFFIX,1password.com,Auto-Proxy
+  - DOMAIN-SUFFIX,bitwarden.com,Auto-Proxy
+
+  # Layer 4a: Apple / iCloud -> DIRECT
+  - GEOSITE,apple-cn,DIRECT
+  - GEOSITE,icloud,DIRECT
+  - DOMAIN-SUFFIX,apple.com,DIRECT
+  - DOMAIN-SUFFIX,apple-cloudkit.com,DIRECT
+  - DOMAIN-SUFFIX,icloud.com,DIRECT
+  - DOMAIN-SUFFIX,icloud.com.cn,DIRECT
+  - DOMAIN-SUFFIX,icloud-content.com,DIRECT
+  - DOMAIN-SUFFIX,cdn-apple.com,DIRECT
+  - DOMAIN-SUFFIX,aaplimg.com,DIRECT
+  - DOMAIN-SUFFIX,mzstatic.com,DIRECT
+  - IP-CIDR,17.57.0.0/16,DIRECT,no-resolve
+
+  # Layer 4b: Microsoft / Steam CN -> DIRECT
+  - GEOSITE,microsoft@cn,DIRECT
+  - DOMAIN-SUFFIX,microsoft.com,DIRECT
+  - DOMAIN-SUFFIX,static.microsoft,DIRECT
+  - DOMAIN-SUFFIX,office.com,DIRECT
+  - DOMAIN-SUFFIX,office365.com,DIRECT
+  - DOMAIN-SUFFIX,microsoftonline.com,DIRECT
+  - DOMAIN-SUFFIX,msftconnecttest.com,DIRECT
+  - DOMAIN-SUFFIX,windowsupdate.com,DIRECT
+  - DOMAIN-SUFFIX,windows.com,DIRECT
+  - DOMAIN-SUFFIX,windows.net,DIRECT
+  - DOMAIN-SUFFIX,msedge.net,DIRECT
+  - DOMAIN-SUFFIX,live.com,DIRECT
+  - GEOSITE,steam@cn,DIRECT
+  - GEOSITE,category-games@cn,DIRECT
+  - DOMAIN-SUFFIX,steamcontent.com,DIRECT
+  - DOMAIN-SUFFIX,steamserver.net,DIRECT
+
+  # Layer 4c: Domestic AI & Cloud Providers -> DIRECT
+  - DOMAIN-SUFFIX,deepseek.com,DIRECT
+  - DOMAIN-SUFFIX,aliyuncs.com,DIRECT
+  - DOMAIN-SUFFIX,aliyun.com,DIRECT
+  - DOMAIN-SUFFIX,volces.com,DIRECT
+  - DOMAIN-SUFFIX,volcengine.com,DIRECT
+  - DOMAIN-SUFFIX,bytedance.com,DIRECT
+  - DOMAIN-SUFFIX,moonshot.cn,DIRECT
+  - DOMAIN-SUFFIX,bigmodel.cn,DIRECT
+  - DOMAIN-SUFFIX,zhipuai.cn,DIRECT
+  - DOMAIN-SUFFIX,minimax.chat,DIRECT
+  - DOMAIN-SUFFIX,minimaxi.com,DIRECT
+  - DOMAIN-SUFFIX,siliconflow.cn,DIRECT
+  - DOMAIN-SUFFIX,modelscope.cn,DIRECT
+  - DOMAIN-SUFFIX,myqcloud.com,DIRECT
+  - DOMAIN-SUFFIX,tencentcloudapi.com,DIRECT
+  - DOMAIN-SUFFIX,huaweicloud.com,DIRECT
+  - DOMAIN-SUFFIX,baidubce.com,DIRECT
+
+  # Layer 4d: P2P/BT & Domestic Heavy Processes -> DIRECT (anti-DMCA & zero waste)
+  - GEOSITE,category-public-tracker,DIRECT
+__OS_DIRECT_PROCESSES__
+  # Layer 4e: CN Direct & Overseas Fallback
+  - GEOSITE,cn,DIRECT
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - GEOSITE,geolocation-!cn,Overflow-Select
+  - GEOIP,CN,DIRECT
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+  - MATCH,Overflow-Select

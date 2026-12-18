@@ -1,0 +1,214 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "tag": "dns-direct",
+        "type": "https",
+        "server": "223.5.5.5",
+        "server_port": 443,
+        "path": "/dns-query"
+      },
+      {
+        "tag": "dns-proxy",
+        "type": "https",
+        "server": "1.1.1.1",
+        "server_port": 443,
+        "path": "/dns-query",
+        "detour": "Auto-Proxy"
+      }
+    ],
+    "rules": [
+      {
+        "domain_suffix": ["gov.cn"],
+        "server": "dns-direct"
+      },
+      {
+        "domain_suffix": [
+          "openai.com", "chatgpt.com", "livekit.cloud", "livekit.io", "oaistatic.com", "oaiusercontent.com", "oai.io", "sora.com",
+          "anthropic.com", "claude.ai", "claude.com",
+          "x.ai", "grok.com", "meta.ai", "opencode.ai", "perplexity.ai", "cursor.com", "cursor.sh",
+          "openrouter.ai", "windsurf.com", "codeium.com", "poe.com", "poecdn.net", "elevenlabs.io", "midjourney.com",
+          "auth0.com", "challenges.cloudflare.com", "turnstile.cloudflare.com", "hcaptcha.com", "arkoselabs.com", "okta.com",
+          "stripe.com", "stripe.network", "paypal.com", "paypalobjects.com", "wise.com", "revolut.com",
+          "proton.me", "protonmail.com", "linkedin.com", "cloudflare.com", "notion.so", "notion.site", "1password.com", "bitwarden.com",
+          "antigravity.google", "google.com", "googleapis.com", "googleapis.cn", "google.cn", "g.cn",
+          "gstatic.com", "gvt1.com", "gvt2.com", "gvt3.com", "ggpht.com", "googleusercontent.com",
+          "googlevideo.com", "youtube.com", "ytimg.com", "youtu.be", "yt.be",
+          "gmail.com", "withgoogle.com", "recaptcha.net", "pki.goog", "goog", "google", "deepmind.com",
+          "firebaseapp.com", "firebaseio.com", "app-measurement.com", "appspot.com", "googleblog.com", "web.dev", "1e100.net", "g.co", "goo.gl", "xn--ngstr-lra8j.com",
+          "github.com", "githubusercontent.com", "githubassets.com",
+          "x.com", "twitter.com", "twimg.com", "t.co",
+          "t.me", "telegram.org", "tdesktop.com",
+          "reddit.com", "redd.it", "redditstatic.com", "redditmedia.com",
+          "wikipedia.org", "wikimedia.org", "substack.com", "medium.com"
+        ],
+        "server": "dns-proxy"
+      }
+    ],
+    "final": "dns-direct",
+    "strategy": "ipv4_only"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "auto_route": true,
+      "strict_route": true,
+      "route_exclude_address": [
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16",
+        "fe80::/10"
+      ]
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "Auto-Proxy",
+      "outbounds": [
+        "Pure-Reality",
+        "Pure-Hysteria2",
+        "Auto-Fastest"
+      ],
+      "default": "Pure-Reality"
+    },
+    {
+      "type": "urltest",
+      "tag": "Auto-Fastest",
+      "outbounds": [
+        "Pure-Reality",
+        "Pure-Hysteria2"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": "5m",
+      "tolerance": 150
+    },
+    {
+      "type": "selector",
+      "tag": "Bulk-Media",
+      "outbounds": [
+        "Auto-Proxy"
+      ],
+      "default": "Auto-Proxy"
+    },
+    {
+      "type": "vless",
+      "tag": "Pure-Reality",
+      "server": "__SERVER_HOST__",
+      "server_port": 443,
+      "uuid": "__REALITY_UUID__",
+      "flow": "xtls-rprx-vision",
+      "packet_encoding": "xudp",
+      "tls": {
+        "enabled": true,
+        "server_name": "__REALITY_SNI__",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "__REALITY_PUBLIC_KEY__",
+          "short_id": "__REALITY_SHORT_ID__"
+        }
+      }
+    },
+    {
+      "type": "hysteria2",
+      "tag": "Pure-Hysteria2",
+      "server": "__SERVER_HOST__",
+      "server_port": 443,
+      "password": "__HY2_PASSWORD__",
+      "tls": {
+        "enabled": true,
+        "server_name": "__HY2_SNI__",
+        "alpn": ["h3"],
+        "insecure": true
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "default_domain_resolver": "dns-direct",
+    "auto_detect_interface": true,
+    "final": "direct",
+    "rules": [
+      { "action": "sniff" },
+      { "protocol": "dns", "action": "hijack-dns" },
+      { "ip_is_private": true, "outbound": "direct" },
+      {
+        "ip_cidr": ["__SERVER_HOST__/32", "fe80::/10"],
+        "outbound": "direct"
+      },
+      {
+        "domain_suffix": ["local", "gov.cn"],
+        "outbound": "direct"
+      },
+      {
+        "network": "udp",
+        "port": 443,
+        "domain_suffix": [
+          "google.com", "googleapis.com", "googlevideo.com", "youtube.com", "gstatic.com",
+          "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
+          "anthropic.com", "claude.ai", "claude.com"
+        ],
+        "action": "reject"
+      },
+      {
+        "domain": [
+          "clients2.google.com",
+          "update.googleapis.com",
+          "optimizationguide-pa.googleapis.com"
+        ],
+        "action": "reject"
+      },
+      {
+        "domain": [
+          "persistent.oaistatic.com"
+        ],
+        "outbound": "Bulk-Media"
+      },
+      {
+        "domain_suffix": [
+          "youtube.com", "googlevideo.com", "ytimg.com", "youtu.be", "yt.be",
+          "drive.google.com", "drive.usercontent.google.com", "googleusercontent.com",
+          "photos.google.com", "dl.google.com", "storage.googleapis.com", "gvt1.com", "gvt2.com",
+          "github.com", "githubusercontent.com", "githubassets.com",
+          "x.com", "twitter.com", "twimg.com", "t.co",
+          "t.me", "telegram.org", "tdesktop.com",
+          "reddit.com", "redd.it", "redditstatic.com", "redditmedia.com",
+          "wikipedia.org", "wikimedia.org", "substack.com", "medium.com"
+        ],
+        "outbound": "Bulk-Media"
+      },
+      {
+        "domain_suffix": [
+          "openai.com", "chatgpt.com", "livekit.cloud", "livekit.io", "oaistatic.com", "oaiusercontent.com", "oai.io", "sora.com",
+          "auth0.com", "challenges.cloudflare.com", "turnstile.cloudflare.com", "hcaptcha.com", "arkoselabs.com", "okta.com",
+          "stripe.com", "stripe.network", "paypal.com", "paypalobjects.com", "wise.com", "revolut.com",
+          "anthropic.com", "claude.ai", "claude.com",
+          "x.ai", "grok.com", "meta.ai", "opencode.ai", "perplexity.ai", "cursor.com", "cursor.sh",
+          "openrouter.ai", "windsurf.com", "codeium.com", "poe.com", "poecdn.net", "elevenlabs.io", "midjourney.com",
+          "proton.me", "protonmail.com", "linkedin.com", "cloudflare.com", "notion.so", "notion.site", "1password.com", "bitwarden.com",
+          "antigravity.google", "google.com", "googleapis.com", "googleapis.cn", "google.cn", "g.cn",
+          "gstatic.com", "gvt3.com", "ggpht.com", "gmail.com", "withgoogle.com", "recaptcha.net", "pki.goog", "goog", "google", "deepmind.com",
+          "firebaseapp.com", "firebaseio.com", "app-measurement.com", "appspot.com", "googleblog.com", "web.dev", "1e100.net", "g.co", "goo.gl", "xn--ngstr-lra8j.com"
+        ],
+        "outbound": "Auto-Proxy"
+      }
+    ]
+  }
+}
